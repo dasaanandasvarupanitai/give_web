@@ -28,8 +28,8 @@ export default function BatchSubmissionsPage() {
 
   const {
     batch,
-    tasks,
     tasksWithFiles,
+    loadedTaskIds,
     loadingTaskIds,
     studentsMap,
     enrollmentsMap,
@@ -144,7 +144,7 @@ export default function BatchSubmissionsPage() {
         </div>
       </div>
 
-      {tasks.length === 0 ? (
+      {tasksWithFiles.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">
@@ -155,6 +155,7 @@ export default function BatchSubmissionsPage() {
       ) : (
         <SubmissionsList
           tasksWithFiles={tasksWithFiles}
+          loadedTaskIds={loadedTaskIds}
           loadingTaskIds={loadingTaskIds}
           onLoadTask={loadTaskSubmissions}
           enrollmentsMap={enrollmentsMap}

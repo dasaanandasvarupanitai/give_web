@@ -162,19 +162,31 @@ export function useSubmissionsData({ batchId, isTeacher, toast }: UseSubmissions
         }
     }, [loadBaseData, loadTaskSubmissions]);
 
-    // Display list: all tasks (newest first), with submissions attached for
-    // the ones already loaded.
+    // Display list: all submittable tasks (newest first), with submissions
+    // attached for the ones already loaded.
     const tasksWithFiles = useMemo<TaskFiles[]>(() => {
-        return [...tasks]
+        return tasks
+            .filter((task) => task.type !== "announcement")
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-            .map((task) => loadedTaskFiles.get(task.id))
-            .filter((entry): entry is TaskFiles => !!entry);
+            .map(
+                (task) =>
+                    loadedTaskFiles.get(task.id) ?? {
+                        task,
+                        studentSubmissions: [],
+                    }
+            );
     }, [tasks, loadedTaskFiles]);
+
+    const loadedTaskIds = useMemo(
+        () => new Set(loadedTaskFiles.keys()),
+        [loadedTaskFiles]
+    );
 
     return {
         batch,
         tasks,
         tasksWithFiles,
+        loadedTaskIds,
         loadingTaskIds,
         studentsMap,
         enrollmentsMap,

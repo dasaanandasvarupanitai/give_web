@@ -23,6 +23,7 @@ export type { StudentFile, StudentTextSubmission, StudentSubmission, TaskFiles }
 
 interface SubmissionsListProps {
     tasksWithFiles: TaskFiles[];
+    loadedTaskIds: Set<string>;
     loadingTaskIds: Set<string>;
     onLoadTask: (taskId: string) => void;
     enrollmentsMap: Map<string, Enrollment>;
@@ -53,6 +54,7 @@ interface SubmissionsListProps {
 
 export function SubmissionsList({
     tasksWithFiles,
+    loadedTaskIds,
     loadingTaskIds,
     onLoadTask,
     enrollmentsMap,
@@ -73,11 +75,6 @@ export function SubmissionsList({
     const batchId = params.id as string;
     const [cleanupType, setCleanupType] = useState<TaskType | null>(null);
     const [openTaskIds, setOpenTaskIds] = useState<string[]>([]);
-
-    const loadedTaskIds = useMemo(
-        () => new Set(tasksWithFiles.map(({ task }) => task.id)),
-        [tasksWithFiles]
-    );
 
     // Opening a task loads its submissions (only that task is read).
     const handleOpenTasksChange = (values: string[]) => {
