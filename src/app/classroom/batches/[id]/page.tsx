@@ -238,7 +238,17 @@ export default function BatchTasksPage() {
             </CardContent>
           </Card>
         ) : (() => {
-          const pinnedTasks = filteredTasks.filter((t) => t.isPinned);
+          const pinnedTasks = filteredTasks
+            .filter((t) => t.isPinned)
+            .sort((a, b) => {
+              const aDate = a.startDate || a.createdAt;
+              const bDate = b.startDate || b.createdAt;
+              const dateDiff = aDate.getTime() - bDate.getTime();
+              if (dateDiff !== 0) return dateDiff;
+              const createdDiff = a.createdAt.getTime() - b.createdAt.getTime();
+              if (createdDiff !== 0) return createdDiff;
+              return a.title.localeCompare(b.title);
+            });
           const otherTasks = filteredTasks.filter((t) => !t.isPinned);
 
           const renderTaskCard = (task: typeof filteredTasks[0]) => {
