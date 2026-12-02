@@ -9,7 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Enrollment } from "@/lib/models/enrollment";
-import type { Task } from "@/lib/models/task";
+import type { Task, TaskType } from "@/lib/models/task";
 import type { User } from "@/lib/models/user";
 import {
     getTaskDisplayStatus,
@@ -20,7 +20,9 @@ import {
 import { Trash2, Download, Loader2 } from "lucide-react";
 import { StudentAccordionItem } from "./student-accordion-item";
 import type { StudentFile, StudentSubmission, TaskFiles } from "./types";
-import { downloadSlokaSubmissionsAsExcel } from "@/lib/utils/export-students";
+import { downloadSubmissionChecklistAsExcel } from "@/lib/utils/export-students";
+
+const CHECKLIST_TASK_TYPES = new Set<TaskType>(["slokaMemorization", "oba", "cba"]);
 
 interface TaskAccordionItemProps {
     task: Task;
@@ -168,14 +170,14 @@ export function TaskAccordionItem({
                     </div>
                 ) : (
                 <>
-                {task.type === "slokaMemorization" && (
+                {CHECKLIST_TASK_TYPES.has(task.type) && (
                     <div className="flex justify-end mb-4">
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={() => {
                                 const submittedIds = new Set(studentSubmissions.map(s => s.studentId));
-                                downloadSlokaSubmissionsAsExcel(task.title, Array.from(enrollmentsMap.values()), submittedIds);
+                                downloadSubmissionChecklistAsExcel(task.title, Array.from(enrollmentsMap.values()), submittedIds);
                             }}
                             className="border-orange-500 hover:bg-orange-50 text-orange-600 h-8 px-3"
                         >

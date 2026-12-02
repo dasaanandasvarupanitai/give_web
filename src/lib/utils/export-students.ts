@@ -40,7 +40,7 @@ export const downloadBatchAsExcel = (batchData: BatchData) => {
     XLSX.writeFile(workbook, `${batchData.batch.name}_students.xlsx`);
 };
 
-export const downloadSlokaSubmissionsAsExcel = (
+export const downloadSubmissionChecklistAsExcel = (
     taskName: string,
     enrollments: Enrollment[],
     submittedStudentIds: Set<string>
@@ -80,3 +80,5 @@ export const downloadSlokaSubmissionsAsExcel = (
     // Generate Excel file and download
     XLSX.writeFile(workbook, `${sanitizedTaskName}_Submissions.xlsx`);
 };
+
+export const downloadSlokaSubmissionsAsExcel = downloadSubmissionChecklistAsExcel;
