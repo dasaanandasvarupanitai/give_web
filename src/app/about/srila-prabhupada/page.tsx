@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatedSection } from "@/components/layout/animated-section";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import { getAboutPage, type AboutPage } from "@/lib/services/firestore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -66,7 +67,7 @@ export default function SrilaPrabhupadaPage() {
             <AnimatedSection direction="left">
               <div>
                 {introParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
             </AnimatedSection>
@@ -91,18 +92,18 @@ export default function SrilaPrabhupadaPage() {
 
         {/* Seven Purposes Listing Section */}
         <AnimatedSection direction="up" delay={250}>
-          <div className="prose prose-lg max-w-none text-foreground/80 space-y-6 [&_ol]:list-decimal [&_ol]:list-inside [&_ol]:ml-6 [&_ol]:space-y-2 [&_li]:mb-2 [&_p]:mb-4">
+          <div className="text-foreground/80 space-y-4">
             {purposesParas.map((p, idx) => (
-              <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+              <RichTextContent key={idx} html={p} className="text-foreground/80" />
             ))}
           </div>
         </AnimatedSection>
 
         {/* Final Paragraph */}
         <AnimatedSection direction="up" delay={300}>
-          <div className="prose prose-lg max-w-none text-foreground/80 space-y-6 mt-12">
+          <div className="text-foreground/80 space-y-4 mt-12">
             {finalParas.map((p, idx) => (
-              <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+              <RichTextContent key={idx} html={p} className="text-foreground/80" />
             ))}
           </div>
         </AnimatedSection>

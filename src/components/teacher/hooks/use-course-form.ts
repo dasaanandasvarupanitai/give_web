@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { htmlToPlainText, normalizeInternalLinks } from "@/lib/html-utils";
 import type { Course } from "@/lib/models/course";
 import {
     createCourse,
@@ -9,12 +10,6 @@ import {
     updateCourse,
 } from "@/lib/services/firestore";
 import { deleteFileByUrl, uploadFile } from "@/lib/services/storage";
-
-// Normalize any localhost absolute URLs coming from the editor
-function normalizeInternalLinks(html: string): string {
-    if (!html) return html;
-    return html.replace(/https?:\/\/localhost(?::\d+)?/g, "");
-}
 
 export function useCourseForm(courses: Course[]) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -74,11 +69,7 @@ export function useCourseForm(courses: Course[]) {
         }
     };
 
-    const getPlainText = (html: string) => {
-        if (!html) return "";
-        const doc = new DOMParser().parseFromString(html, "text/html");
-        return doc.body.textContent?.trim() ?? "";
-    };
+    const getPlainText = (html: string) => htmlToPlainText(html);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

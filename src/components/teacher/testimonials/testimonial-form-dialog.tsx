@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Loader2, Plus, X } from "lucide-react";
 import Image from "next/image";
@@ -71,7 +72,7 @@ export function TestimonialFormDialog({
                     Add Testimonial
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                 <form onSubmit={onSubmit}>
                     <DialogHeader>
                         <DialogTitle>{isEditing ? "Edit Testimonial" : "Add Testimonial"}</DialogTitle>
@@ -122,7 +123,46 @@ export function TestimonialFormDialog({
                             <RichTextEditor
                                 value={formData.description}
                                 onChange={(val) => setFormData({ ...formData, description: val })}
-                                placeholder="Add formatted testimonial description with paragraphs, lists, links, etc..."
+                                placeholder="Write testimonial with paragraphs, bold, colors, or lists..."
+                                renderPreview={(html) => (
+                                    <div className="space-y-4">
+                                        <div className="rounded-lg border bg-muted/20 p-3">
+                                            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                                                Landing Page Card Preview
+                                            </p>
+                                            <div className="rounded-lg border bg-card p-4 shadow-sm max-w-sm">
+                                                <div className="mb-2">
+                                                    <p className="font-headline text-sm font-semibold leading-tight">
+                                                        {formData.name || "Student Name"}
+                                                    </p>
+                                                    {formData.designation && (
+                                                        <p className="text-xs text-muted-foreground whitespace-pre-line mt-0.5">
+                                                            {formData.designation}
+                                                        </p>
+                                                    )}
+                                                    {formData.address && (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {formData.address}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <div className="relative max-h-[8rem] overflow-hidden">
+                                                    <RichTextContent html={html} variant="compact" />
+                                                    <div
+                                                        aria-hidden="true"
+                                                        className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-card to-transparent"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="rounded-lg border bg-card p-4">
+                                            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                                                &ldquo;Read More&rdquo; Full Modal Preview
+                                            </p>
+                                            <RichTextContent html={html} />
+                                        </div>
+                                    </div>
+                                )}
                             />
                         </div>
                         <div className="space-y-2">

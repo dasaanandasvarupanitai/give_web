@@ -92,6 +92,15 @@
   .animate-pulse-glow {
     animation: pulse-glow 1.2s ease-in-out infinite;
   }
+
+  /* TipTap visible placeholder for empty editor paragraphs */
+  .tiptap-editor-surface p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: hsl(var(--muted-foreground) / 0.6);
+    pointer-events: none;
+    height: 0;
+  }
 }
 
 @keyframes pulse-glow {

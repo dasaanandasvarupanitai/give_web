@@ -30,6 +30,30 @@ interface BatchRequestDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+function getCourseDescription(title: string): string | null {
+  const normalized = title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  if (normalized.includes("idc") || normalized.includes("disciple")) {
+    return "This is the first mandatory course to complete before you apply for Vaisnava Sadacara and Bhakti Sastri course. (গৌরবাণী ইন্সটিটিউট থেকে বৈষ্ণব সদাচার ও ভক্তিশাস্ত্রী কোর্সে আবেদন করার পূর্বে সর্বপ্রথম এই কোর্সটিতে বাধ্যতামূলকভাবে উত্তীর্ণ হতে হবে।)";
+  }
+
+  if (normalized.includes("sadacar")) {
+    return "This is the second mandatory course after completing IDC and before applying for Bhakti Sastri course. (গৌরবাণী ইন্সটিটিউট থেকে বৈষ্ণব সদাচার কোর্সে আবেদন করতে চাইলে সর্বপ্রথমে ইস্‌কন শিষ্য প্রশিক্ষণ কোর্সটিতে বাধ্যতামূলকভাবে উত্তীর্ণ হতে হবে।)";
+  }
+
+  if (
+    normalized.includes("bhakti") &&
+    (normalized.includes("sastri") || normalized.includes("shastri"))
+  ) {
+    return "Before you apply for the Bhakti Sastri, please ensure you have completed IDC and Vaisnava Sadacara course from Gauravani Institute. (গৌরবাণী ইন্সটিটিউট থেকে ভক্তি শাস্ত্রী কোর্স করার আবেদন করতে চাইলে সর্বপ্রথমে ইস্‌কন শিষ্য প্রশিক্ষণ কোর্স এবং বৈষ্ণব সদাচার কোর্স বাধ্যতামূলকভাবে উত্তীর্ণ হতে হবে।)";
+  }
+
+  return null;
+}
+
 export function BatchRequestDialog({
   course,
   isOpen,
@@ -57,6 +81,8 @@ export function BatchRequestDialog({
   }, [isOpen, course]);
 
   if (!course) return null;
+
+  const customDescription = getCourseDescription(course.title);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,11 +161,15 @@ export function BatchRequestDialog({
             Request Future Batch
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
-            You are requesting enrollment for a future batch of{" "}
-            <span className="font-semibold text-foreground">{course.title}</span>
-            . Once a new batch begins for this course, we will reach out to you
-            directly via WhatsApp or call to share the schedule and registration
-            details.
+            {customDescription ?? (
+              <>
+                You are requesting enrollment for a future batch of{" "}
+                <span className="font-semibold text-foreground">{course.title}</span>
+                . Once a new batch begins for this course, we will reach out to you
+                directly via WhatsApp or call to share the schedule and registration
+                details.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 

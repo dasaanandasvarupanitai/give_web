@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatedSection } from "@/components/layout/animated-section";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import { getAboutPage, type AboutPage } from "@/lib/services/firestore";
 import Image from "next/image";
 import Link from "next/link";
@@ -45,7 +46,7 @@ export default function IskconPage() {
                   {heroTitle}
                 </h1>
                 {introParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
             </AnimatedSection>
@@ -67,16 +68,14 @@ export default function IskconPage() {
               <h2 className="font-headline text-2xl font-bold text-foreground">
                 The Seven Purposes of ISKCON
               </h2>
-              <div
-                className="[&_ol]:list-decimal [&_ol]:list-inside [&_ol]:ml-6 [&_ol]:space-y-4 [&_li]:mb-1 [&_p]:mb-4"
-              >
+              <div className="space-y-4">
                 {purposesParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
               <div>
                 {growthParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
               <p className="pt-4">

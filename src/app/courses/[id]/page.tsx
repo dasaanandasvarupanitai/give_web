@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import type { Course } from "@/lib/models/course";
 import { getCourseById } from "@/lib/services/firestore";
 import { ArrowLeft, BookOpen, Loader2 } from "lucide-react";
@@ -9,14 +10,6 @@ import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BatchRequestDialog } from "@/components/public/batch-request-dialog";
-
-// Normalize any localhost absolute URLs saved from the editor back to relative/internal links
-function normalizeInternalLinks(html: string): string {
-    if (!html) return html;
-
-    // Strip localhost origin (with optional port) so "/about/give" etc. work in any environment
-    return html.replace(/https?:\/\/localhost(?::\d+)?/g, "");
-}
 
 export default function CourseDetailPage() {
     const params = useParams();
@@ -99,17 +92,7 @@ export default function CourseDetailPage() {
                     <h1 className="text-3xl md:text-4xl font-headline font-bold text-foreground mb-6 border-b pb-4">
                         {course.title}
                     </h1>
-                    <div
-                        className="prose prose-lg max-w-none
-                       [&_ul]:list-disc [&_ul]:ms-6 [&_ol]:list-decimal [&_ol]:ms-6
-                       [&_li]:my-2 [&_a]:text-primary [&_a]:underline [&_a]:font-medium
-                       [&_strong]:font-bold [&_em]:italic [&_u]:underline
-                       [&_p]:mb-4 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4
-                       [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-3
-                       [&_h3]:text-lg [&_h3]:font-bold [&_h3]:mb-2
-                       [&_ul.checklist]:list-none [&_ul.checklist]:pl-0 [&_ul.checklist>li]:relative [&_ul.checklist>li]:ps-6 [&_ul.checklist>li]:my-2 [&_ul.checklist>li]:before:content-['✔'] [&_ul.checklist>li]:before:text-primary [&_ul.checklist>li]:before:absolute [&_ul.checklist>li]:before:left-0 [&_ul.checklist>li]:before:top-0"
-                        dangerouslySetInnerHTML={{ __html: normalizeInternalLinks(course.description) }}
-                    />
+                    <RichTextContent html={course.description} />
 
                     <div className="mt-8 pt-6 border-t flex flex-col items-center gap-4 text-center">
                         <div className="text-muted-foreground max-w-md text-sm sm:text-base">

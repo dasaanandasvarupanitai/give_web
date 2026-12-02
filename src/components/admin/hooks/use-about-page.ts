@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 import {
     AboutPage,
     AboutSection,
@@ -11,6 +12,7 @@ import {
 import { parseHtmlToParagraphs } from "@/lib/html-utils";
 
 export function useAboutPage() {
+    const { toast } = useToast();
     const [aboutPages, setAboutPages] = useState<AboutPage[]>([]);
     const [selectedAboutSlug, setSelectedAboutSlug] = useState<string>("");
     const [activeAboutPage, setActiveAboutPage] = useState<AboutPage | null>(null);
@@ -52,8 +54,16 @@ export function useAboutPage() {
         const paragraphs = section.paragraphs ?? [];
         if (paragraphs.length === 0) return "";
         if (paragraphs.length === 1) return paragraphs[0] ?? "";
-        // For legacy data with multiple plain paragraphs, join them as simple HTML.
-        return paragraphs.map((p) => `<p>${p}</p>`).join("\n");
+        return paragraphs
+            .map((p) => {
+                const trimmed = p.trim();
+                if (!trimmed) return "";
+                return /^<(p|h[1-6]|ul|ol|blockquote|hr|div)[\s>]/i.test(trimmed)
+                    ? trimmed
+                    : `<p>${trimmed}</p>`;
+            })
+            .filter(Boolean)
+            .join("\n");
     };
 
     const handleAboutSectionContentChange = (
@@ -109,6 +119,17 @@ export function useAboutPage() {
                 heroTitle: activeAboutPage.heroTitle,
                 heroSubtitle: activeAboutPage.heroSubtitle,
                 sections: processedSections,
+            });
+            toast({
+                title: "Saved",
+                description: `"${selectedAboutName}" content updated successfully.`,
+            });
+        } catch (error) {
+            console.error("Failed to save about page:", error);
+            toast({
+                title: "Save failed",
+                description: error instanceof Error ? error.message : "Could not save content.",
+                variant: "destructive",
             });
         } finally {
             setSavingAbout(false);

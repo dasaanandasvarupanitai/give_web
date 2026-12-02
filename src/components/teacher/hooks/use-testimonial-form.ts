@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { htmlToPlainText } from "@/lib/html-utils";
 import type { Testimonial } from "@/lib/models/testimonial";
 import {
     createTestimonial,
@@ -70,16 +71,12 @@ export function useTestimonialForm(testimonials: Testimonial[]) {
         }
     };
 
-    const getPlainText = (html: string) => {
-        if (!html) return "";
-        const doc = new DOMParser().parseFromString(html, "text/html");
-        return doc.body.textContent?.trim() ?? "";
-    };
+    const getPlainText = (html: string) => htmlToPlainText(html);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!formData.name.trim() || !formData.description.trim()) {
+        if (!formData.name.trim() || !getPlainText(formData.description)) {
             toast({
                 title: "Validation Error",
                 description: "Please fill in all required fields",

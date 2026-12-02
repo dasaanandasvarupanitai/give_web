@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatedSection } from "@/components/layout/animated-section";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import { getAboutPage, type AboutPage } from "@/lib/services/firestore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -128,30 +129,30 @@ export default function JayapatakaSwamiPage() {
 
                     // Apply specific styles
                     if (isFirst) {
-                      return <div key={idx} className={`${baseClasses} font-bold`} dangerouslySetInnerHTML={{ __html: p }} />;
+                      return <RichTextContent key={idx} html={p} className={`${baseClasses} font-bold text-foreground/80`} />;
                     }
                     if (isSecond) {
-                      return <div key={idx} className={`${baseClasses} italic mb-6`} dangerouslySetInnerHTML={{ __html: p }} />;
+                      return <RichTextContent key={idx} html={p} className={`${baseClasses} italic mb-6 text-foreground/80`} />;
                     }
                     // Signature section - "Your well-wisher always" starts the signature block with border
                     if (isSignatureStart) {
                       return (
-                        <div key={idx} className={`${baseClasses} mt-8 border-t pt-4`} dangerouslySetInnerHTML={{ __html: p }} />
+                        <RichTextContent key={idx} html={p} className={`${baseClasses} mt-8 border-t pt-4 text-foreground/80`} />
                       );
                     }
                     // "Jayapataka Swami" or any part after well-wisher
                     if (isSignaturePart) {
                       return (
-                        <div key={idx} className={`${baseClasses} font-bold`} dangerouslySetInnerHTML={{ __html: p }} />
+                        <RichTextContent key={idx} html={p} className={`${baseClasses} font-bold text-foreground/80`} />
                       );
                     }
                     // Fallback for last paragraph if signature detection didn't work
                     if (isLast && displayParagraphs.length > 2) {
                       return (
-                        <div key={idx} className={`${baseClasses} font-bold mt-8 border-t pt-4 inline-block`} dangerouslySetInnerHTML={{ __html: p.replace("Jayapataka Swami", "<br/>Jayapataka Swami") }} />
+                        <RichTextContent key={idx} html={p.replace("Jayapataka Swami", "<br/>Jayapataka Swami")} className={`${baseClasses} font-bold mt-8 border-t pt-4 inline-block text-foreground/80`} />
                       );
                     }
-                    return <div key={idx} className={`${baseClasses} mb-4`} dangerouslySetInnerHTML={{ __html: p }} />;
+                    return <RichTextContent key={idx} html={p} className={`${baseClasses} mb-4 text-foreground/80`} />;
                   });
                 })()}
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatedSection } from "@/components/layout/animated-section";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import { getAboutPage, type AboutPage } from "@/lib/services/firestore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -42,7 +43,7 @@ export default function GivePage() {
                   {heroTitle}
                 </h1>
                 {introParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
             </AnimatedSection>
@@ -66,11 +67,11 @@ export default function GivePage() {
         </div>
         <AnimatedSection direction="up" delay={250}>
           <div
-            className="mt-12 prose prose-lg max-w-none text-foreground/80 space-y-6 [&_span]:!text-inherit [&_span]:!leading-inherit [&_span]:!font-normal [&_p]:!text-inherit [&_p]:!leading-relaxed"
+            className="mt-12 space-y-6"
             style={{ textAlign: "justify" }}
           >
             {bioParas.map((p, idx) => (
-              <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+              <RichTextContent key={idx} html={p} className="text-foreground/80 text-base sm:text-lg" />
             ))}
           </div>
         </AnimatedSection>

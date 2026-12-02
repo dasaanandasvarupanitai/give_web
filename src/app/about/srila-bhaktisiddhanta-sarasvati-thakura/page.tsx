@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatedSection } from "@/components/layout/animated-section";
+import { RichTextContent } from "@/components/ui/rich-text-content";
 import { getAboutPage, type AboutPage } from "@/lib/services/firestore";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -65,7 +66,7 @@ export default function SrilaBhaktisiddhantaPage() {
                   {heroTitle}
                 </h1>
                 {firstIntroParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
             </AnimatedSection>
@@ -78,7 +79,7 @@ export default function SrilaBhaktisiddhantaPage() {
             <AnimatedSection direction="left">
               <div>
                 {secondParas.map((p, idx) => (
-                  <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                  <RichTextContent key={idx} html={p} className="text-foreground/80" />
                 ))}
               </div>
             </AnimatedSection>
@@ -107,7 +108,7 @@ export default function SrilaBhaktisiddhantaPage() {
               style={{ textAlign: 'justify' }}
             >
               {longBioParas.map((p, idx) => (
-                <div key={idx} dangerouslySetInnerHTML={{ __html: p }} />
+                <RichTextContent key={idx} html={p} className="text-foreground/80" />
               ))}
             </div>
           </AnimatedSection>
