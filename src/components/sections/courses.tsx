@@ -86,10 +86,15 @@ export function Courses() {
       className="relative py-12 sm:py-16 md:py-24 bg-gradient-to-b from-secondary via-secondary/95 to-background overflow-hidden"
     >
       <div className="relative container max-w-screen-2xl px-4 sm:px-6">
-        <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-12">
+        <div className="text-center max-w-4xl mx-auto mb-6 sm:mb-12">
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-headline font-bold text-secondary-foreground">Our Courses</h2>
-          <p className="mt-4 text-base sm:text-lg text-secondary-foreground/80">
+          <p className="mt-4 text-base sm:text-lg text-secondary-foreground/80 lg:whitespace-nowrap">
             Deepen your understanding of Vaiṣṇava philosophy and practice with our structured courses.
+          </p>
+          <p className="mt-3 text-sm sm:text-base font-bold text-[#4B2E1E] max-w-3xl mx-auto leading-relaxed">
+            Disclaimer: Those who have completed first IDC and then Vaisnava Sadacara course under HG Mani Gopal Dasa or with Gauravani Institute for Vaishnava Education{" "}
+            <span className="text-[#0A2463]">will only be considered</span>{" "}
+            for Bhakti Sastri course.
           </p>
         </div>
         {loading ? (
