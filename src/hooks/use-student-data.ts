@@ -9,6 +9,7 @@ import {
     getUserById,
 } from "@/lib/services/firestore";
 import { GroupData, StudentData } from "@/lib/types/student-management";
+import { compareStudentsByName } from "@/lib/utils/student-helpers";
 import { useEffect, useState } from "react";
 
 export function useStudentData(userId: string | undefined, isTeacher: boolean) {
@@ -99,6 +100,7 @@ export function useStudentData(userId: string | undefined, isTeacher: boolean) {
                 }
 
                 if (studentsData.length > 0) {
+                    studentsData.sort(compareStudentsByName);
                     let groupData = groupMap.get(group.id);
                     if (!groupData) {
                         groupData = { group, batches: [] };

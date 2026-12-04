@@ -18,6 +18,7 @@ import {
     getEnrollmentsByBatch,
     getUserById,
 } from "@/lib/services/firestore";
+import { compareStudentsByName } from "@/lib/utils/student-helpers";
 import { Loader2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GroupCollapsible } from "./students/group-collapsible";
@@ -82,6 +83,7 @@ export function AllStudentsView({
                     }
 
                     if (studentsData.length > 0) {
+                        studentsData.sort(compareStudentsByName);
                         batchesData.push({ batch, students: studentsData });
                     }
                 }

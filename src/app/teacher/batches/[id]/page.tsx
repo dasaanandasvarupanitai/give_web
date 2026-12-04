@@ -19,8 +19,10 @@ import { useToast } from "@/hooks/use-toast";
 import type { Batch } from "@/lib/models/batch";
 import type { Enrollment } from "@/lib/models/enrollment";
 import type { Task } from "@/lib/models/task";
+import type { User } from "@/lib/models/user";
 import {
   getBatchById,
+  getUserById,
   subscribeEnrollmentsByBatch,
   subscribeSubmissionsByTask,
   subscribeTasksByBatchPaged,
@@ -28,6 +30,7 @@ import {
   TASKS_PAGE_SIZE,
   type PagedTasksSnapshot
 } from "@/lib/services/firestore";
+import { compareStudentsByName } from "@/lib/utils/student-helpers";
 import {
   ArrowLeft,
   Check,
@@ -37,7 +40,7 @@ import {
   Users,
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export default function BatchDetailsPage() {
   const params = useParams();
@@ -47,6 +50,7 @@ export default function BatchDetailsPage() {
 
   const [batch, setBatch] = useState<Batch | null>(null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [fallbackStudents, setFallbackStudents] = useState<Map<string, User | null>>(new Map());
   const [tasks, setTasks] = useState<Task[]>([]);
   const [pagedInfo, setPagedInfo] = useState<Omit<PagedTasksSnapshot, "tasks"> | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(TASKS_PAGE_SIZE);
@@ -54,6 +58,43 @@ export default function BatchDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
   const [isExcelUploadOpen, setIsExcelUploadOpen] = useState(false);
+
+  useEffect(() => {
+    const missingStudentIds = enrollments
+      .filter(
+        (e) =>
+          e.status === "active" &&
+          !e.dikshaName?.trim() &&
+          !e.studentName?.trim() &&
+          !fallbackStudents.has(e.studentId)
+      )
+      .map((e) => e.studentId);
+
+    if (missingStudentIds.length === 0) return;
+
+    const idsToFetch = Array.from(new Set(missingStudentIds));
+    let cancelled = false;
+    Promise.all(
+      idsToFetch.map((id) =>
+        getUserById(id)
+          .catch(() => null)
+          .then((user) => ({ id, user }))
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      setFallbackStudents((prev) => {
+        const next = new Map(prev);
+        results.forEach(({ id, user }) => {
+          next.set(id, user);
+        });
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enrollments, fallbackStudents]);
 
   useEffect(() => {
     if (!batchId) return;
@@ -208,6 +249,18 @@ export default function BatchDetailsPage() {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
+  const pendingEnrollments = enrollments.filter((e) => e.status === "pending");
+  const activeEnrollments = useMemo(() => {
+    return enrollments
+      .filter((e) => e.status === "active")
+      .sort((a, b) =>
+        compareStudentsByName(
+          { enrollment: a, student: fallbackStudents.get(a.studentId) },
+          { enrollment: b, student: fallbackStudents.get(b.studentId) }
+        )
+      );
+  }, [enrollments, fallbackStudents]);
+
   if (loading) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -228,9 +281,6 @@ export default function BatchDetailsPage() {
       </div>
     );
   }
-
-  const pendingEnrollments = enrollments.filter((e) => e.status === "pending");
-  const activeEnrollments = enrollments.filter((e) => e.status === "active");
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
