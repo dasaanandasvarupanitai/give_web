@@ -164,6 +164,7 @@ export function SubmissionsList({
                                     studentSubmissions={studentSubmissions}
                                     loaded={loadedTaskIds.has(task.id)}
                                     loading={loadingTaskIds.has(task.id)}
+                                    onRefreshTask={onLoadTask}
                                     enrollmentsMap={enrollmentsMap}
                                     studentsMap={studentsMap}
                                     selectedFiles={selectedFiles}

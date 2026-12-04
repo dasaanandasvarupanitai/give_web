@@ -17,7 +17,7 @@ import {
     getTaskTypeIcon,
     getTaskTypeLabel,
 } from "@/lib/utils/task-helpers";
-import { Trash2, Download, Loader2 } from "lucide-react";
+import { Trash2, Download, Loader2, RefreshCw } from "lucide-react";
 import { StudentAccordionItem } from "./student-accordion-item";
 import type { StudentFile, StudentSubmission, TaskFiles } from "./types";
 import { downloadSubmissionChecklistAsExcel } from "@/lib/utils/export-students";
@@ -29,6 +29,7 @@ interface TaskAccordionItemProps {
     studentSubmissions: StudentSubmission[];
     loaded: boolean;
     loading: boolean;
+    onRefreshTask: (taskId: string) => void;
     enrollmentsMap: Map<string, Enrollment>;
     studentsMap: Map<string, User>;
     selectedFiles: Set<string>;
@@ -59,6 +60,7 @@ export function TaskAccordionItem({
     studentSubmissions,
     loaded,
     loading,
+    onRefreshTask,
     enrollmentsMap,
     studentsMap,
     selectedFiles,
@@ -101,61 +103,75 @@ export function TaskAccordionItem({
             value={task.id}
             className="border rounded-lg px-4 mb-2"
         >
-            <AccordionTrigger className="hover:no-underline py-4">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div
-                        className="p-2 rounded-lg flex-shrink-0"
-                        style={{
-                            backgroundColor: `${taskColor}20`,
-                            color: taskColor,
-                        }}
-                    >
-                        <TaskIcon className="h-5 w-5" />
-                    </div>
-                    <div className="flex-1 min-w-0 text-left">
-                        <div className="font-semibold text-lg break-words mb-1">
-                            {task.title}
+            <div className="flex items-center gap-2">
+                <AccordionTrigger className="hover:no-underline py-4 flex-1 min-w-0">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <div
+                            className="p-2 rounded-lg flex-shrink-0"
+                            style={{
+                                backgroundColor: `${taskColor}20`,
+                                color: taskColor,
+                            }}
+                        >
+                            <TaskIcon className="h-5 w-5" />
                         </div>
-                        <div className="text-sm text-muted-foreground">
-                            {getTaskTypeLabel(task.type)} • {enrollmentsMap.size} student
-                            {enrollmentsMap.size !== 1 ? "s" : ""} •{" "}
-                            {loading ? (
-                                <span className="inline-flex items-center gap-1">
-                                    <Loader2 className="h-3 w-3 animate-spin inline" />
-                                    loading...
-                                </span>
-                            ) : loaded ? (
-                                <>
-                                    {totalSubmissions} submission
-                                    {totalSubmissions !== 1 ? "s" : ""}
-                                    {isDailyListening && totalTextSubmissions > 0 && (
-                                        <span>
-                                            {" "}
-                                            ({totalTextSubmissions} text
-                                            {totalTextSubmissions !== 1 ? "s" : ""}, {totalFiles} file
-                                            {totalFiles !== 1 ? "s" : ""})
-                                        </span>
-                                    )}
-                                </>
-                            ) : (
-                                <span className="italic">open to load submissions</span>
-                            )}
-                            <Badge
-                                variant="outline"
-                                className={`ml-2 ${displayStatus === "scheduled"
-                                    ? "bg-gray-50 text-gray-700 border-gray-200"
-                                    : displayStatus === "published"
-                                        ? "bg-orange-50 text-orange-700 border-orange-200"
-                                        : "bg-red-50 text-red-700 border-red-200"
-                                    }`}
-                            >
-                                {displayStatus.charAt(0).toUpperCase() +
-                                    displayStatus.slice(1)}
-                            </Badge>
+                        <div className="flex-1 min-w-0 text-left">
+                            <div className="font-semibold text-lg break-words mb-1">
+                                {task.title}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                                {getTaskTypeLabel(task.type)} • {enrollmentsMap.size} student
+                                {enrollmentsMap.size !== 1 ? "s" : ""} •{" "}
+                                {loading ? (
+                                    <span className="inline-flex items-center gap-1">
+                                        <Loader2 className="h-3 w-3 animate-spin inline" />
+                                        loading...
+                                    </span>
+                                ) : loaded ? (
+                                    <>
+                                        {totalSubmissions} submission
+                                        {totalSubmissions !== 1 ? "s" : ""}
+                                        {isDailyListening && totalTextSubmissions > 0 && (
+                                            <span>
+                                                {" "}
+                                                ({totalTextSubmissions} text
+                                                {totalTextSubmissions !== 1 ? "s" : ""}, {totalFiles} file
+                                                {totalFiles !== 1 ? "s" : ""})
+                                            </span>
+                                        )}
+                                    </>
+                                ) : (
+                                    <span className="italic">open to load submissions</span>
+                                )}
+                                <Badge
+                                    variant="outline"
+                                    className={`ml-2 ${displayStatus === "scheduled"
+                                        ? "bg-gray-50 text-gray-700 border-gray-200"
+                                        : displayStatus === "published"
+                                            ? "bg-orange-50 text-orange-700 border-orange-200"
+                                            : "bg-red-50 text-red-700 border-red-200"
+                                        }`}
+                                >
+                                    {displayStatus.charAt(0).toUpperCase() +
+                                        displayStatus.slice(1)}
+                                </Badge>
+                            </div>
                         </div>
                     </div>
-                </div>
-            </AccordionTrigger>
+                </AccordionTrigger>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={loading}
+                    onClick={() => onRefreshTask(task.id)}
+                    title="Refresh submissions for this task"
+                    aria-label={`Refresh submissions for ${task.title}`}
+                    className="h-8 w-8 flex-shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                </Button>
+            </div>
             <AccordionContent className="pt-4 pb-6">
                 {!loaded ? (
                     <div className="py-8 text-center text-muted-foreground">
