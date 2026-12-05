@@ -26,6 +26,14 @@ import { AlertTriangle, ArrowLeft, Download, Loader2, RefreshCw } from "lucide-r
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+function getCurrentMonthRange(): { from: Date; to: Date } {
+  const now = new Date();
+  return {
+    from: new Date(now.getFullYear(), now.getMonth(), 1),
+    to: now,
+  };
+}
+
 export default function DailyListeningAnalyticsPage() {
   const params = useParams();
   const router = useRouter();
@@ -33,22 +41,16 @@ export default function DailyListeningAnalyticsPage() {
   const { toast } = useToast();
   const { isTeacher, initializing: teacherInitializing } = useTeacher();
 
-  // Date filter state
+  // Default to the current month so opening the page only reads this month's submissions
   const [dateRange, setDateRange] = useState<{
     from: Date | undefined;
     to: Date | undefined;
-  }>({
-    from: undefined,
-    to: undefined,
-  });
+  }>(() => getCurrentMonthRange());
   const [appliedDateRange, setAppliedDateRange] = useState<{
     from: Date | undefined;
     to: Date | undefined;
-  }>({
-    from: undefined,
-    to: undefined,
-  });
-  const [dateRangePreset, setDateRangePreset] = useState<string>("all");
+  }>(() => getCurrentMonthRange());
+  const [dateRangePreset, setDateRangePreset] = useState<string>("custom");
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [recountDialogOpen, setRecountDialogOpen] = useState(false);
 
@@ -74,14 +76,20 @@ export default function DailyListeningAnalyticsPage() {
     }
   }, [error, toast]);
 
-  const handleDatePresetChange = (preset: string) => {
-    if (preset === "all") {
-      setDateRange({ from: undefined, to: undefined });
-      setAppliedDateRange({ from: undefined, to: undefined });
-      setDateRangePreset("all");
-    } else {
-      setDateRangePreset("custom");
-    }
+  const handleApplyDateRange = () => {
+    if (!dateRange.from) return;
+    const nextTo = dateRange.to ?? dateRange.from;
+    setDateRange({ from: dateRange.from, to: nextTo });
+    setAppliedDateRange({ from: dateRange.from, to: nextTo });
+    setDateRangePreset("custom");
+    setPopoverOpen(false);
+  };
+
+  const handleAllTimeClick = () => {
+    setDateRange({ from: undefined, to: undefined });
+    setAppliedDateRange({ from: undefined, to: undefined });
+    setDateRangePreset("all");
+    setPopoverOpen(false);
   };
 
   const handleExportToExcel = async () => {
@@ -211,12 +219,11 @@ export default function DailyListeningAnalyticsPage() {
             dateRange={dateRange}
             setDateRange={setDateRange}
             appliedDateRange={appliedDateRange}
-            setAppliedDateRange={setAppliedDateRange}
             dateRangePreset={dateRangePreset}
-            setDateRangePreset={setDateRangePreset}
             popoverOpen={popoverOpen}
             setPopoverOpen={setPopoverOpen}
-            onDatePresetChange={handleDatePresetChange}
+            onApplyDateRange={handleApplyDateRange}
+            onAllTimeClick={handleAllTimeClick}
           />
         </div>
       </div>

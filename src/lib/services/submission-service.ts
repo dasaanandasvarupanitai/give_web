@@ -15,6 +15,7 @@ import {
     deleteDoc,
     deleteField,
     doc,
+    getCountFromServer,
     getDoc,
     getDocs,
     increment,
@@ -245,6 +246,18 @@ export async function getSubmissionById(id: string): Promise<Submission | null> 
         return null;
     } catch (error) {
         throw new Error(`Failed to get submission: ${error}`);
+    }
+}
+
+export async function getSubmissionCountByTask(taskId: string): Promise<number | null> {
+    try {
+        const snapshot = await getCountFromServer(
+            query(collection(db, "submissions"), where("taskId", "==", taskId))
+        );
+        return snapshot.data().count;
+    } catch (error) {
+        console.error("[submission-service] Submission count query failed:", error);
+        return null;
     }
 }
 

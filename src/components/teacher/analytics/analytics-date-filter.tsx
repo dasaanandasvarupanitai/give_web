@@ -16,45 +16,65 @@ interface AnalyticsDateFilterProps {
     dateRange: DateRange;
     setDateRange: (range: DateRange) => void;
     appliedDateRange: DateRange;
-    setAppliedDateRange: (range: DateRange) => void;
     dateRangePreset: string;
-    setDateRangePreset: (preset: string) => void;
     popoverOpen: boolean;
     setPopoverOpen: (open: boolean) => void;
-    onDatePresetChange: (preset: string) => void;
+    onApplyDateRange: () => void;
+    onAllTimeClick: () => void;
+}
+
+function isSameDay(a?: Date, b?: Date): boolean {
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    return (
+        a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate()
+    );
 }
 
 export function AnalyticsDateFilter({
     dateRange,
     setDateRange,
     appliedDateRange,
-    setAppliedDateRange,
     dateRangePreset,
-    setDateRangePreset,
     popoverOpen,
     setPopoverOpen,
-    onDatePresetChange,
+    onApplyDateRange,
+    onAllTimeClick,
 }: AnalyticsDateFilterProps) {
+    const effectiveTo = dateRange.to ?? dateRange.from;
+    const hasPendingChange =
+        !!dateRange.from &&
+        (!isSameDay(dateRange.from, appliedDateRange.from) ||
+            !isSameDay(effectiveTo, appliedDateRange.to));
+
     return (
         <Card>
             <CardContent className="pt-6">
-                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full sm:w-auto">
                         <span className="text-sm font-medium whitespace-nowrap">Filter by Date:</span>
                         <DateRangePicker
                             dateRange={dateRange}
                             setDateRange={setDateRange}
-                            appliedDateRange={appliedDateRange}
-                            setAppliedDateRange={setAppliedDateRange}
-                            setDateRangePreset={setDateRangePreset}
                             popoverOpen={popoverOpen}
                             setPopoverOpen={setPopoverOpen}
                         />
                     </div>
                     <Button
+                        size="sm"
+                        onClick={onApplyDateRange}
+                        disabled={!hasPendingChange}
+                        className="w-full sm:w-auto"
+                    >
+                        Apply
+                    </Button>
+                    <Button
                         variant={dateRangePreset === "all" ? "default" : "outline"}
                         size="sm"
-                        onClick={() => onDatePresetChange("all")}
+                        onClick={onAllTimeClick}
+                        disabled={dateRangePreset === "all"}
                         className="w-full sm:w-auto"
                     >
                         All Time

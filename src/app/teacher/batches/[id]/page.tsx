@@ -22,9 +22,9 @@ import type { Task } from "@/lib/models/task";
 import type { User } from "@/lib/models/user";
 import {
   getBatchById,
+  getSubmissionCountByTask,
   getUserById,
   subscribeEnrollmentsByBatch,
-  subscribeSubmissionsByTask,
   subscribeTasksByBatchPaged,
   updateEnrollment,
   TASKS_PAGE_SIZE,
@@ -40,7 +40,7 @@ import {
   Users,
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export default function BatchDetailsPage() {
   const params = useParams();
@@ -50,14 +50,25 @@ export default function BatchDetailsPage() {
 
   const [batch, setBatch] = useState<Batch | null>(null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [fallbackStudents, setFallbackStudents] = useState<Map<string, User | null>>(new Map());
+  const [studentsCache, setStudentsCache] = useState<Map<string, User | null>>(new Map());
   const [tasks, setTasks] = useState<Task[]>([]);
   const [pagedInfo, setPagedInfo] = useState<Omit<PagedTasksSnapshot, "tasks"> | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(TASKS_PAGE_SIZE);
+  const [activeTab, setActiveTab] = useState("students");
   const [submissionCounts, setSubmissionCounts] = useState<Map<string, number>>(new Map());
+  const fetchedCountTaskIdsRef = useRef<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
   const [isExcelUploadOpen, setIsExcelUploadOpen] = useState(false);
+
+  const handleStudentLoaded = useCallback((studentId: string, student: User | null) => {
+    setStudentsCache((prev) => {
+      if (prev.get(studentId) === student && prev.has(studentId)) return prev;
+      const next = new Map(prev);
+      next.set(studentId, student);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const missingStudentIds = enrollments
@@ -66,7 +77,7 @@ export default function BatchDetailsPage() {
           e.status === "active" &&
           !e.dikshaName?.trim() &&
           !e.studentName?.trim() &&
-          !fallbackStudents.has(e.studentId)
+          !studentsCache.has(e.studentId)
       )
       .map((e) => e.studentId);
 
@@ -82,7 +93,7 @@ export default function BatchDetailsPage() {
       )
     ).then((results) => {
       if (cancelled) return;
-      setFallbackStudents((prev) => {
+      setStudentsCache((prev) => {
         const next = new Map(prev);
         results.forEach(({ id, user }) => {
           next.set(id, user);
@@ -94,11 +105,13 @@ export default function BatchDetailsPage() {
     return () => {
       cancelled = true;
     };
-  }, [enrollments, fallbackStudents]);
+  }, [enrollments, studentsCache]);
 
   useEffect(() => {
     if (!batchId) return;
 
+    fetchedCountTaskIdsRef.current = new Set();
+    setSubmissionCounts(new Map());
     loadBatch();
     const unsubscribeEnrollments = subscribeEnrollmentsByBatch(
       batchId,
@@ -115,8 +128,6 @@ export default function BatchDetailsPage() {
   useEffect(() => {
     if (!batchId) return;
 
-    let submissionUnsubscribers: (() => void)[] = [];
-
     // Paged subscription: pinned tasks are always loaded, other tasks
     // newest-first up to visibleLimit. Teachers also see scheduled (future)
     // tasks. Falls back to the full list if the optimized queries cannot run.
@@ -131,30 +142,50 @@ export default function BatchDetailsPage() {
           startedTasks: snapshot.startedTasks,
           legacyMode: snapshot.legacyMode,
         });
-
-        // Clean up previous submission subscriptions
-        submissionUnsubscribers.forEach((unsub) => unsub());
-        submissionUnsubscribers = [];
-
-        // Subscribe to submissions for each loaded task to get real-time counts
-        snapshot.tasks.forEach((task) => {
-          const unsubscribe = subscribeSubmissionsByTask(task.id, (submissions) => {
-            setSubmissionCounts((prev) => {
-              const newMap = new Map(prev);
-              newMap.set(task.id, submissions.length);
-              return newMap;
-            });
-          });
-          submissionUnsubscribers.push(unsubscribe);
-        });
       }
     );
 
     return () => {
       unsubscribeTasks();
-      submissionUnsubscribers.forEach((unsub) => unsub());
     };
   }, [batchId, visibleLimit]);
+
+  // Load submission counts only when the Tasks tab is viewed, using cheap
+  // aggregate count queries (1 read per newly shown task) instead of
+  // downloading every submission document.
+  useEffect(() => {
+    if (activeTab !== "tasks" || tasks.length === 0) return;
+
+    const uncountedTasks = tasks.filter(
+      (t) => !fetchedCountTaskIdsRef.current.has(t.id)
+    );
+    if (uncountedTasks.length === 0) return;
+
+    uncountedTasks.forEach((t) => fetchedCountTaskIdsRef.current.add(t.id));
+
+    let cancelled = false;
+    Promise.all(
+      uncountedTasks.map(async (t) => ({
+        taskId: t.id,
+        count: await getSubmissionCountByTask(t.id),
+      }))
+    ).then((results) => {
+      if (cancelled) return;
+      setSubmissionCounts((prev) => {
+        const next = new Map(prev);
+        results.forEach(({ taskId, count }) => {
+          if (count !== null) {
+            next.set(taskId, count);
+          }
+        });
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, tasks]);
 
   const loadMoreTasks = () => {
     setVisibleLimit((current) => current + TASKS_PAGE_SIZE);
@@ -255,11 +286,11 @@ export default function BatchDetailsPage() {
       .filter((e) => e.status === "active")
       .sort((a, b) =>
         compareStudentsByName(
-          { enrollment: a, student: fallbackStudents.get(a.studentId) },
-          { enrollment: b, student: fallbackStudents.get(b.studentId) }
+          { enrollment: a, student: studentsCache.get(a.studentId) },
+          { enrollment: b, student: studentsCache.get(b.studentId) }
         )
       );
-  }, [enrollments, fallbackStudents]);
+  }, [enrollments, studentsCache]);
 
   if (loading) {
     return (
@@ -322,7 +353,7 @@ export default function BatchDetailsPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="students" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex-wrap w-full sm:w-auto h-auto sm:h-10">
           <TabsTrigger value="students" className="flex-1 sm:flex-initial min-w-0 flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-2 sm:px-3 py-2 sm:py-1.5 h-auto sm:h-auto">
             <div className="flex items-center gap-1 sm:gap-2">
@@ -367,6 +398,8 @@ export default function BatchDetailsPage() {
                       key={enrollment.id}
                       enrollment={enrollment}
                       onRemove={() => handleRemoveStudent(enrollment)}
+                      cachedStudent={studentsCache.get(enrollment.studentId)}
+                      onStudentLoaded={handleStudentLoaded}
                     />
                   ))}
                 </div>

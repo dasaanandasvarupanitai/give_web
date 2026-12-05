@@ -6,6 +6,7 @@ import {
     CardContent,
 } from "@/components/ui/card";
 import type { Enrollment } from "@/lib/models/enrollment";
+import type { User } from "@/lib/models/user";
 import {
     ChevronDown,
     ChevronUp,
@@ -21,9 +22,16 @@ import { useEnrollmentCard } from "../hooks/use-enrollment-card";
 interface StudentCardProps {
     enrollment: Enrollment;
     onRemove: () => void;
+    cachedStudent?: User | null;
+    onStudentLoaded?: (studentId: string, student: User | null) => void;
 }
 
-export function StudentCard({ enrollment, onRemove }: StudentCardProps) {
+export function StudentCard({
+    enrollment,
+    onRemove,
+    cachedStudent,
+    onStudentLoaded,
+}: StudentCardProps) {
     const {
         student,
         loading,
@@ -36,7 +44,7 @@ export function StudentCard({ enrollment, onRemove }: StudentCardProps) {
         setEditForm,
         handleEdit,
         handleSaveEdit,
-    } = useEnrollmentCard(enrollment);
+    } = useEnrollmentCard(enrollment, cachedStudent, onStudentLoaded);
 
     if (loading) {
         return (

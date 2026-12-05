@@ -6,10 +6,14 @@ import type { Enrollment } from "@/lib/models/enrollment";
 import type { User } from "@/lib/models/user";
 import { getUserById, updateEnrollment } from "@/lib/services/firestore";
 
-export function useEnrollmentCard(enrollment: Enrollment) {
+export function useEnrollmentCard(
+    enrollment: Enrollment,
+    cachedStudent?: User | null,
+    onStudentLoaded?: (studentId: string, student: User | null) => void
+) {
     const { toast } = useToast();
-    const [student, setStudent] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [student, setStudent] = useState<User | null>(cachedStudent ?? null);
+    const [loading, setLoading] = useState(cachedStudent === undefined);
     const [showDetails, setShowDetails] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -27,13 +31,20 @@ export function useEnrollmentCard(enrollment: Enrollment) {
     });
 
     useEffect(() => {
+        if (cachedStudent !== undefined) {
+            setStudent(cachedStudent);
+            setLoading(false);
+            return;
+        }
         loadStudent();
-    }, [enrollment.studentId]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [enrollment.studentId, cachedStudent]);
 
     const loadStudent = async () => {
         try {
             const studentData = await getUserById(enrollment.studentId);
             setStudent(studentData);
+            onStudentLoaded?.(enrollment.studentId, studentData);
         } catch (error) {
             console.error("Failed to load student:", error);
         } finally {

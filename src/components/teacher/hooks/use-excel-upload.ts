@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { Batch } from "@/lib/models/batch";
 import { updateBatch } from "@/lib/services/batch-service";
-import { createTask, getTasksByBatch } from "@/lib/services/task-service";
+import { createTask, getLatestDailyListeningStartDate } from "@/lib/services/task-service";
 import { format } from "date-fns";
 import * as XLSX from "xlsx";
 
@@ -111,20 +111,11 @@ export function useExcelUpload(
 
     const parseAndCompareTasks = async (wb: XLSX.WorkBook, sheetName: string) => {
         try {
-            // 1. Fetch Firestore tasks
-            const existingTasks = await getTasksByBatch(batch.id, true);
-            const listeningTasks = existingTasks.filter(t => t.type === "dailyListening");
+            // 1. Find the latest scheduled daily listening startDate (cheap indexed lookup)
+            const latestStartDate = await getLatestDailyListeningStartDate(batch.id);
+            const maxFsTime = latestStartDate ? latestStartDate.getTime() : 0;
 
-            let maxFsTime = 0;
-
-            listeningTasks.forEach(t => {
-                if (t.startDate) {
-                    const tTime = t.startDate.getTime();
-                    if (tTime > maxFsTime) maxFsTime = tTime;
-                }
-            });
-
-            setMaxScheduledDate(maxFsTime > 0 ? new Date(maxFsTime) : null);
+            setMaxScheduledDate(latestStartDate);
             const fsDayMs = maxFsTime > 0 ? new Date(maxFsTime).setHours(0, 0, 0, 0) : 0;
 
             // 2. Read Sheet

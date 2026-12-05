@@ -12,6 +12,7 @@ import type { TaskBookmark } from "@/lib/models/task-bookmark";
 import {
   getBatchById,
   getTaskById,
+  getTasksByIds,
   subscribeEnrollmentsByStudent,
   subscribeTaskBookmarksByStudent
 } from "@/lib/services/firestore";
@@ -70,50 +71,100 @@ export function StudentDashboard() {
   // This is the correct React way.
 
   const [isJoinDialogOpen, setIsJoinDialogOpen] = useState(false);
+  const batchesCacheRef = useRef<Map<string, Batch>>(new Map());
+  const tasksCacheRef = useRef<Map<string, Task>>(new Map());
+  const cacheUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!user?.uid) return;
+    const uid = user?.uid;
+    if (!uid) return;
+
+    if (cacheUserIdRef.current !== uid) {
+      batchesCacheRef.current = new Map();
+      tasksCacheRef.current = new Map();
+      cacheUserIdRef.current = uid;
+    }
 
     // Subscribe to real-time enrollment updates
-    const unsubscribeEnrollments = subscribeEnrollmentsByStudent(user.uid, async (enrollmentsList) => {
+    const unsubscribeEnrollments = subscribeEnrollmentsByStudent(uid, async (enrollmentsList) => {
       setEnrollments(enrollmentsList);
 
-      // Load batch details for each enrollment
-      const batchMap = new Map<string, Batch>();
-      const batchLoadPromises = enrollmentsList.map(async (enrollment) => {
-        if (!batchMap.has(enrollment.batchId)) {
-          try {
-            const batch = await getBatchById(enrollment.batchId);
-            if (batch) {
-              batchMap.set(enrollment.batchId, batch);
-            }
-          } catch (error) {
-            console.error(`Error loading batch ${enrollment.batchId}:`, error);
-          }
-        }
-      });
+      // Load only batches not yet cached in memory
+      const missingBatchIds = Array.from(
+        new Set(
+          enrollmentsList
+            .map((e) => e.batchId)
+            .filter((id) => id && !batchesCacheRef.current.has(id))
+        )
+      );
 
-      await Promise.allSettled(batchLoadPromises);
+      if (missingBatchIds.length > 0) {
+        await Promise.allSettled(
+          missingBatchIds.map(async (batchId) => {
+            try {
+              const batch = await getBatchById(batchId);
+              if (batch) {
+                batchesCacheRef.current.set(batchId, batch);
+              }
+            } catch (error) {
+              console.error(`Error loading batch ${batchId}:`, error);
+            }
+          })
+        );
+      }
+
+      const batchMap = new Map<string, Batch>();
+      for (const enrollment of enrollmentsList) {
+        const cachedBatch = batchesCacheRef.current.get(enrollment.batchId);
+        if (cachedBatch) {
+          batchMap.set(enrollment.batchId, cachedBatch);
+        }
+      }
       setBatches(batchMap);
       setLoading(false);
     });
 
     // Subscribe to bookmarks
-    const unsubscribeBookmarks = subscribeTaskBookmarksByStudent(user.uid, async (bookmarksList) => {
+    const unsubscribeBookmarks = subscribeTaskBookmarksByStudent(uid, async (bookmarksList) => {
       setBookmarks(bookmarksList);
 
-      // Load task details for each bookmark
+      // Load only newly bookmarked tasks not yet cached in memory
+      const missingTaskIds = Array.from(
+        new Set(
+          bookmarksList
+            .map((b) => b.taskId)
+            .filter((id) => id && !tasksCacheRef.current.has(id))
+        )
+      );
+
+      if (missingTaskIds.length > 0) {
+        try {
+          const loadedTasks = await getTasksByIds(missingTaskIds);
+          loadedTasks.forEach((task) => {
+            tasksCacheRef.current.set(task.id, task);
+          });
+        } catch {
+          // Per-id fallback if a single inaccessible/deleted bookmark rejects the batch query
+          await Promise.allSettled(
+            missingTaskIds.map(async (taskId) => {
+              try {
+                const task = await getTaskById(taskId);
+                if (task) {
+                  tasksCacheRef.current.set(taskId, task);
+                }
+              } catch (error) {
+                console.error(`Error loading task ${taskId}:`, error);
+              }
+            })
+          );
+        }
+      }
+
       const taskMap = new Map<string, Task>();
       for (const bookmark of bookmarksList) {
-        if (!taskMap.has(bookmark.taskId)) {
-          try {
-            const task = await getTaskById(bookmark.taskId);
-            if (task) {
-              taskMap.set(bookmark.taskId, task);
-            }
-          } catch (error) {
-            console.error(`Error loading task ${bookmark.taskId}:`, error);
-          }
+        const cachedTask = tasksCacheRef.current.get(bookmark.taskId);
+        if (cachedTask) {
+          taskMap.set(bookmark.taskId, cachedTask);
         }
       }
       setBookmarkedTasks(taskMap);
@@ -123,7 +174,7 @@ export function StudentDashboard() {
       unsubscribeEnrollments();
       unsubscribeBookmarks();
     };
-  }, [user]);
+  }, [user?.uid]);
 
   if (loading) {
     return (

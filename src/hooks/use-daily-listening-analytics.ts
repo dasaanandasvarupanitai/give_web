@@ -2,6 +2,7 @@ import type { Batch } from "@/lib/models/batch";
 import type { Enrollment } from "@/lib/models/enrollment";
 import type { Submission } from "@/lib/models/submission";
 import type { Task } from "@/lib/models/task";
+import type { User } from "@/lib/models/user";
 import {
     getBatchById,
     getEnrollmentsByBatch,
@@ -14,7 +15,7 @@ import {
     recountStudentFromHistory,
 } from "@/lib/services/firestore";
 import { StudentAnalytics } from "@/lib/types/analytics";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface DateRange {
     from: Date | undefined;
@@ -53,6 +54,13 @@ export function useDailyListeningAnalytics(
     const [recounting, setRecounting] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
+    const baseCacheRef = useRef<{
+        batchId: string;
+        batch: Batch | null;
+        tasks: Task[];
+        activeEnrollments: Enrollment[];
+        studentsMap: Map<string, User>;
+    } | null>(null);
 
     useEffect(() => {
         if (!batchId || !isTeacher) return;
@@ -65,11 +73,38 @@ export function useDailyListeningAnalytics(
             setLoading(true);
             setError(null);
 
-            const [batchData, tasks, enrollments] = await Promise.all([
-                getBatchById(batchId!),
-                getTasksByBatch(batchId!),
-                getEnrollmentsByBatch(batchId!),
-            ]);
+            let cached = baseCacheRef.current;
+            if (!cached || cached.batchId !== batchId) {
+                const [batchData, tasksData, enrollments] = await Promise.all([
+                    getBatchById(batchId!),
+                    getTasksByBatch(batchId!),
+                    getEnrollmentsByBatch(batchId!),
+                ]);
+                const activeEnrollments = enrollments.filter(
+                    (e) => e.status === "active"
+                );
+                const studentsMap = new Map<string, User>();
+                await Promise.all(
+                    activeEnrollments.map(async (enrollment) => {
+                        try {
+                            const student = await getUserById(enrollment.studentId);
+                            if (student) studentsMap.set(enrollment.studentId, student);
+                        } catch (err) {
+                            console.error(`Error loading student ${enrollment.studentId}:`, err);
+                        }
+                    })
+                );
+                cached = {
+                    batchId: batchId!,
+                    batch: batchData,
+                    tasks: tasksData,
+                    activeEnrollments,
+                    studentsMap,
+                };
+                baseCacheRef.current = cached;
+            }
+
+            const { batch: batchData, tasks, activeEnrollments, studentsMap } = cached;
             setBatch(batchData);
 
             // Filter only daily listening tasks
@@ -101,9 +136,6 @@ export function useDailyListeningAnalytics(
             }
 
             const hasRange = !!(appliedDateRange.from || appliedDateRange.to);
-            const activeEnrollments = enrollments.filter(
-                (e) => e.status === "active"
-            );
             const activeStudentIds = activeEnrollments.map((e) => e.studentId);
             let corrections = 0;
 
@@ -195,90 +227,80 @@ export function useDailyListeningAnalytics(
             }
             setAutoCorrections(corrections);
 
-            // Load student data and calculate analytics
-            const analyticsData = await Promise.all(
-                activeEnrollments.map(async (enrollment): Promise<StudentAnalytics | null> => {
-                    try {
-                        const student = await getUserById(enrollment.studentId);
-                        if (!student) {
-                            return null;
-                        }
+            // Calculate analytics using cached student profiles
+            const analyticsData = activeEnrollments.map((enrollment): StudentAnalytics | null => {
+                const student = studentsMap.get(enrollment.studentId);
+                if (!student) {
+                    return null;
+                }
 
-                        let studentSubmissions: Submission[] = [];
-                        let submittedCount: number;
+                let studentSubmissions: Submission[] = [];
+                let submittedCount: number;
 
-                        if (rangeSubmissions) {
-                            // Get all submissions for this student for daily listening tasks
-                            // Count submissions based on status, not whether files still exist
-                            // A submission is valid if it was submitted or graded, regardless of file deletion
-                            studentSubmissions = rangeSubmissions.filter(
-                                (s) =>
-                                    s.studentId === enrollment.studentId &&
-                                    dailyListeningTasks.some((task) => task.id === s.taskId) &&
-                                    (s.status === "submitted" || s.status === "graded")
-                            );
+                if (rangeSubmissions) {
+                    // Get all submissions for this student for daily listening tasks
+                    // Count submissions based on status, not whether files still exist
+                    // A submission is valid if it was submitted or graded, regardless of file deletion
+                    studentSubmissions = rangeSubmissions.filter(
+                        (s) =>
+                            s.studentId === enrollment.studentId &&
+                            dailyListeningTasks.some((task) => task.id === s.taskId) &&
+                            (s.status === "submitted" || s.status === "graded")
+                    );
 
-                            // Filter by date range if specified
-                            if (appliedDateRange.from || appliedDateRange.to) {
-                                studentSubmissions = studentSubmissions.filter((s) => {
-                                    // Use submittedAt if available, otherwise fallback to createdAt
-                                    // submittedAt is set when status changes to "submitted" or "graded"
-                                    const submissionDate = s.submittedAt || s.createdAt;
-                                    if (!submissionDate) return false;
+                    // Filter by date range if specified
+                    if (appliedDateRange.from || appliedDateRange.to) {
+                        studentSubmissions = studentSubmissions.filter((s) => {
+                            // Use submittedAt if available, otherwise fallback to createdAt
+                            // submittedAt is set when status changes to "submitted" or "graded"
+                            const submissionDate = s.submittedAt || s.createdAt;
+                            if (!submissionDate) return false;
 
-                                    const subDate = new Date(submissionDate);
+                            const subDate = new Date(submissionDate);
 
-                                    if (appliedDateRange.from) {
-                                        const fromDate = new Date(appliedDateRange.from);
-                                        fromDate.setHours(0, 0, 0, 0);
-                                        // Exclude submissions before the start date (before 12:00 AM of start date)
-                                        if (subDate < fromDate) return false;
-                                    }
-
-                                    if (appliedDateRange.to) {
-                                        const toDate = new Date(appliedDateRange.to);
-                                        toDate.setHours(23, 59, 59, 999);
-                                        // Include submissions up to and including 11:59:59 PM of end date
-                                        if (subDate > toDate) return false;
-                                    }
-
-                                    return true;
-                                });
+                            if (appliedDateRange.from) {
+                                const fromDate = new Date(appliedDateRange.from);
+                                fromDate.setHours(0, 0, 0, 0);
+                                // Exclude submissions before the start date (before 12:00 AM of start date)
+                                if (subDate < fromDate) return false;
                             }
 
-                            // Count unique tasks submitted (a student might submit multiple times for same task)
-                            submittedCount = new Set(
-                                studentSubmissions.map((s) => s.taskId)
-                            ).size;
-                        } else {
-                            submittedCount = tallyCounts.get(enrollment.studentId) ?? 0;
-                        }
+                            if (appliedDateRange.to) {
+                                const toDate = new Date(appliedDateRange.to);
+                                toDate.setHours(23, 59, 59, 999);
+                                // Include submissions up to and including 11:59:59 PM of end date
+                                if (subDate > toDate) return false;
+                            }
 
-                        const totalDailyListeningTasks = dailyListeningTasks.length;
-                        // Exact value, intentionally not rounded — the display
-                        // layer formats it (see formatPercentage).
-                        const percentage =
-                            totalDailyListeningTasks > 0
-                                ? (submittedCount / totalDailyListeningTasks) * 100
-                                : 0;
-
-                        return {
-                            student,
-                            enrollment,
-                            totalDailyListeningTasks,
-                            submittedCount,
-                            percentage,
-                            submissions: studentSubmissions,
-                        };
-                    } catch (error) {
-                        console.error(
-                            `Error loading student ${enrollment.studentId}:`,
-                            error
-                        );
-                        return null;
+                            return true;
+                        });
                     }
-                })
-            );
+
+                    // Count unique tasks submitted (a student might submit multiple times for same task)
+                    submittedCount = new Set(
+                        studentSubmissions.map((s) => s.taskId)
+                    ).size;
+                } else {
+                    submittedCount = tallyCounts.get(enrollment.studentId) ?? 0;
+                }
+
+                const totalDailyListeningTasks = dailyListeningTasks.length;
+                // Exact value, intentionally not rounded — the display
+                // layer formats it (see formatPercentage).
+                const percentage =
+                    totalDailyListeningTasks > 0
+                        ? (submittedCount / totalDailyListeningTasks) * 100
+                        : 0;
+
+                return {
+                    student,
+                    enrollment,
+                    totalDailyListeningTasks,
+                    submittedCount,
+                    percentage,
+                    submissions: studentSubmissions,
+                };
+            });
 
             // Filter out null values and sort by percentage (descending)
             const validAnalytics = analyticsData
@@ -315,6 +337,7 @@ export function useDailyListeningAnalytics(
                 tasks.filter((t) => t.type === "dailyListening").map((t) => t.id)
             );
             await recountBatchTallies(batchId, activeStudentIds, allowedTaskIds);
+            baseCacheRef.current = null;
             await loadAnalytics();
         } catch (error) {
             console.error("Error recounting analytics:", error);

@@ -25,6 +25,7 @@ import {
     orderBy,
     query,
     setDoc,
+    startAfter,
     Timestamp,
     updateDoc,
     where,
@@ -530,6 +531,62 @@ export function subscribeTasksByBatch(
         });
         callback(tasks);
     });
+}
+
+/**
+ * Finds the latest `startDate` among `dailyListening` tasks in a batch by
+ * scanning the already-indexed `(batchId, startDate desc)` stream in small
+ * pages of 10, falling back to a full read only if needed.
+ */
+export async function getLatestDailyListeningStartDate(
+    batchId: string
+): Promise<Date | null> {
+    try {
+        let cursor: QueryDocumentSnapshot | null = null;
+        for (let page = 0; page < 5; page++) {
+            const constraints: QueryConstraint[] = [
+                where("batchId", "==", batchId),
+                orderBy("startDate", "desc"),
+            ];
+            if (cursor) constraints.push(startAfter(cursor));
+            constraints.push(limit(10));
+
+            const snap = await getDocs(query(collection(db, "tasks"), ...constraints));
+            if (snap.empty) {
+                return null;
+            }
+            for (const docSnap of snap.docs) {
+                const task = taskFromSnapshotDoc(docSnap);
+                if (task.type === "dailyListening" && task.startDate) {
+                    return task.startDate;
+                }
+            }
+            if (snap.size < 10) {
+                const countSnap = await getCountFromServer(
+                    query(
+                        collection(db, "tasks"),
+                        where("batchId", "==", batchId),
+                        where("type", "==", "dailyListening")
+                    )
+                );
+                if (countSnap.data().count === 0) return null;
+                break;
+            }
+            cursor = snap.docs[snap.docs.length - 1];
+        }
+    } catch (error) {
+        console.warn("[task-service] Indexed latest daily listening lookup failed, falling back:", error);
+    }
+
+    const tasks = await getTasksByBatch(batchId, true);
+    let maxTime = 0;
+    for (const task of tasks) {
+        if (task.type === "dailyListening" && task.startDate) {
+            const t = task.startDate.getTime();
+            if (t > maxTime) maxTime = t;
+        }
+    }
+    return maxTime > 0 ? new Date(maxTime) : null;
 }
 
 export async function getTaskById(id: string): Promise<Task | null> {
